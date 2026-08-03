@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>体感切水果 - Fruit Slice</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a1a; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; touch-action: none; }
+  #gameContainer { position: relative; width: 100vw; height: 100vh; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); overflow: hidden; }
+  canvas { display: block; cursor: crosshair; }
+  #ui { position: absolute; top: 0; left: 0; width: 100%; padding: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; }
+  .ui-panel { background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); border-radius: 12px; padding: 12px 20px; color: white; pointer-events: auto; border: 1px solid rgba(255,255,255,0.1); }
+  .score-panel { font-size: 28px; font-weight: bold; text-shadow: 0 2px 8px rgba(255,200,0,0.5); }
+  .score-panel .label { font-size: 12px; opacity: 0.7; display: block; text-transform: uppercase; letter-spacing: 2px; }
+  .score-panel .value { color: #ffd700; }
+  .timer-panel { font-size: 24px; font-weight: bold; text-align: center; }
+  .timer-panel .value { color: #4ade80; }
+  .timer-panel .value.warning { color: #f87171; animation: pulse 0.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .combo-panel { text-align: right; }
+  .combo-panel .label { font-size: 12px; opacity: 0.7; display: block; text-transform: uppercase; letter-spacing: 2px; }
+  .combo-panel .value { font-size: 22px; font-weight: bold; color: #f472b6; }
+  #menu, #gameOver { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; background: rgba(0,0,0,0.7); backdrop-filter: blur(5px); color: white; text-align: center; }
+  #menu h1, #gameOver h1 { font-size: 64px; margin-bottom: 10px; background: linear-gradient(135deg, #ff6b6b, #ffd93d, #6bcb77, #4d96ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  #menu p, #gameOver p { font-size: 18px; opacity: 0.8; margin-bottom: 30px; max-width: 500px; line-height: 1.6; }
+  .btn { background: linear-gradient(135deg, #ff6b6b, #ee5a5a); color: white; border: none; padding: 16px 40px; font-size: 20px; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 8px 20px rgba(255,107,107,0.4); transition: transform 0.2s, box-shadow 0.2s; margin: 8px; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(255,107,107,0.6); }
+  .btn:active { transform: translateY(0); }
+  .btn.secondary { background: linear-gradient(135deg, #4d96ff, #3d7ddf); box-shadow: 0 8px 20px rgba(77,150,255,0.4); }
+  .btn.secondary:hover { box-shadow: 0 12px 28px rgba(77,150,255,0.6); }
+  .btn.camera { background: linear-gradient(135deg, #6bcb77, #4ab857); box-shadow: 0 8px 20px rgba(107,203,119,0.4); }
+  .btn.camera:hover { box-shadow: 0 12px 28px rgba(107,203,119,0.6); }
+  .final-score { font-size: 72px; font-weight: bold; color: #ffd700; margin: 20px 0; text-shadow: 0 0 40px rgba(255,215,0,0.5); }
+  .stats { display: flex; gap: 40px; margin-bottom: 20px; }
+  .stat { text-align: center; }
+  .stat .label { font-size: 14px; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; }
+  .stat .value { font-size: 32px; font-weight: bold; color: #fff; }
+  #cameraVideo { position: absolute; bottom: 20px; right: 20px; width: 200px; height: 150px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.3); object-fit: cover; z-index: 5; display: none; transform: scaleX(-1); }
+  #loader { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: white; font-size: 20px; z-index: 30; text-align: center; }
+  .camera-mode .cursor-hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); color: white; font-size: 18px; background: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 20px; pointer-events: none; z-index: 5; }
+  .hide { display: none !important; }
+  .floating-text { position: absolute; pointer-events: none; font-weight: bold; font-size: 24px; color: #ffd700; text-shadow: 0 2px 4px rgba(0,0,0,0.5); animation: floatUp 1s ease-out forwards; z-index: 15; }
+  @keyframes floatUp { 0%{transform:translateY(0);opacity:1} 100%{transform:translateY(-60px);opacity:0} }
+  .instructions { background: rgba(255,255,255,0.08); padding: 20px 30px; border-radius: 12px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1); }
+  .instructions h3 { color: #ffd700; margin-bottom: 10px; font-size: 16px; }
+  .instructions p { font-size: 14px; margin: 5px 0; }
+  #fps { position: absolute; bottom: 10px; left: 10px; color: rgba(255,255,255,0.3); font-size: 12px; z-index: 10; }
+  @media (max-width: 600px) {
+    #menu h1, #gameOver h1 { font-size: 40px; }
+    .ui-panel { padding: 8px 12px; }
+    .score-panel { font-size: 22px; }
+    .stats { gap: 20px; }
+    .final-score { font-size: 48px; }
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="ui" class="hide">
+    <div class="ui-panel score-panel">
+      <span class="label">得分</span>
+      <span class="value" id="scoreValue">0</span>
+    </div>
+    <div class="ui-panel timer-panel">
+      <span class="label">时间</span>
+      <span class="value" id="timerValue">60</span>
+    </div>
+    <div class="ui-panel combo-panel">
+      <span class="label">连击</span>
+      <span class="value" id="comboValue">0</span>
+    </div>
+  </div>
+
+  <div id="menu">
+    <h1>🍉 切水果 🍎</h1>
+    <p>挥动你的手掌，切开飞来的水果！<br>小心炸弹，不要切到它们！</p>
+    <div class="instructions">
+      <h3>🎮 游戏玩法</h3>
+      <p>• 挥动手掌来切水果，获得分数</p>
+      <p>• 连击切割可获得额外奖励</p>
+      <p>• 避开💣炸弹，切到会扣分</p>
+      <p>• 时间结束时得分越高越好！</p>
+    </div>
+    <button class="btn camera" id="cameraBtn">📷 体感模式</button>
+    <p id="playsInfo" style="margin-top:12px;font-size:14px;color:#aaa;"></p>
+  </div>
+
+  <div id="gameOver" class="hide">
+    <h1 id="gameOverTitle">游戏结束</h1>
+    <div class="final-score" id="finalScore">0</div>
+    <div class="stats">
+      <div class="stat"><div class="label">最高连击</div><div class="value" id="maxCombo">0</div></div>
+      <div class="stat"><div class="label">切水果数</div><div class="value" id="fruitsSliced">0</div></div>
+      <div class="stat"><div class="label">命中率</div><div class="value" id="accuracy">0%</div></div>
+    </div>
+    <button class="btn" id="restartBtn">🔄 再来一局</button>
+    <button class="btn secondary" id="backBtn">← 返回菜单</button>
+  </div>
+
+  <video id="cameraVideo" autoplay playsinline></video>
+  <div id="fps"></div>
+  <div id="debugStatus" style="position:absolute;bottom:10px;right:10px;color:#4ade80;font-size:12px;z-index:10;display:none;background:rgba(0,0,0,0.6);padding:6px 12px;border-radius:8px;border:1px solid rgba(74,222,128,0.3);font-family:monospace;"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const FRUIT_TYPES = [
+  { name: 'apple',     color: '#e74c3c', darkColor: '#c0392b', highlight: '#ff7070', emoji: '🍎', juice: '#c0392b' },
+  { name: 'orange',    color: '#ff9f43', darkColor: '#e67e22', highlight: '#ffbe76', emoji: '🍊', juice: '#e67e22' },
+  { name: 'watermelon',color: '#ff6b81', darkColor: '#ee5253', highlight: '#ffa5b5', emoji: '🍉', juice: '#ff4757', rindColor: '#2ecc71' },
+  { name: 'lemon',     color: '#feca57', darkColor: '#f39c12', highlight: '#fff3a6', emoji: '🍋', juice: '#f1c40f' },
+  { name: 'strawberry',color: '#ee5253', darkColor: '#c0392b', highlight: '#ff8e99', emoji: '🍓', juice: '#e74c3c' },
+  { name: 'grape',     color: '#9b59b6', darkColor: '#8e44ad', highlight: '#bb7ac7', emoji: '🍇', juice: '#6c3483' },
+  { name: 'kiwi',      color: '#26de81', darkColor: '#20bf6b', highlight: '#55efc4', emoji: '🥝', juice: '#20bf6b' },
+  { name: 'peach',     color: '#fd79a8', darkColor: '#e84393', highlight: '#ffa5c8', emoji: '🍑', juice: '#fd79a8' },
+  { name: 'pear',      color: '#c8e6a0', darkColor: '#a3cb74', highlight: '#e8f5d0', emoji: '🍐', juice: '#a3cb74' },
+  { name: 'pineapple', color: '#f9ca24', darkColor: '#d68910', highlight: '#fff08a', emoji: '🍍', juice: '#f39c12' }
+];
+
+const state = {
+  running: false,
+  score: 0,
+  combo: 0,
+  maxCombo: 0,
+  timer: 60,
+  lastSliceTime: 0,
+  fruitsSliced: 0,
+  totalSpawned: 0,
+  bombsHit: 0,
+  fruits: [],
+  particles: [],
+  trail: [],
+  floatingTexts: [],
+  lastMouse: null,
+  cameraMode: false,
+  timerStarted: false,
+  spawnTimer: 0,
+  spawnInterval: 800,
+  difficultyTimer: 0,
+};
+
+const GRAVITY = 0.35;
+const FRUIT_RADIUS = 40;
+const SLICE_THRESHOLD = 45;
+
+let animId;
+let lastTime = 0;
+
+function rand(a, b) { return a + Math.random() * (b - a); }
+function randInt(a, b) { return Math.floor(rand(a, b + 1)); }
+
+function spawnFruit() {
+  const isBomb = Math.random() < 0.15;
+  const type = isBomb ? null : FRUIT_TYPES[randInt(0, FRUIT_TYPES.length - 1)];
+  const x = rand(W * 0.15, W * 0.85);
+  const y = H + FRUIT_RADIUS + 10;
+  const vx = rand(-4, 4);
+  const vy = rand(-14, -18);
+  const scale = rand(0.7, 1.2);
+
+  state.fruits.push({
+    type, x, y, vx, vy,
+    radius: FRUIT_RADIUS * scale,
+    rotation: rand(0, Math.PI * 2),
+    rotationSpeed: rand(-0.1, 0.1),
+    sliced: false,
+    isBomb,
+    id: Math.random(),
+    squish: 1,
+  });
+  state.totalSpawned++;
+}
+
+function drawFruit(f) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(f.rotation);
+  const r = f.radius;
+
+  if (f.isBomb) {
+    ctx.fillStyle = '#2c3e50';
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#4a6278';
+    ctx.beginPath();
+    ctx.arc(-r * 0.3, -r * 0.3, r * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.arc(r * 0.2, -r * 0.7, r * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f39c12';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.2, -r * 0.7);
+    ctx.lineTo(r * 0.5, -r * 1.1);
+    ctx.stroke();
+    ctx.fillStyle = '#f39c12';
+    ctx.beginPath();
+    ctx.arc(r * 0.55, -r * 1.15, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = r * 0.8 + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('💣', 0, 0);
+  } else {
+    const t = f.type;
+    const squish = f.squish || 1;
+    ctx.scale(squish, 2 - squish);
+
+    if (t.name === 'watermelon') {
+      ctx.fillStyle = '#2ecc71';
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b81';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff4757';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2c3e50';
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2 + f.rotation * 2;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(angle) * r * 0.4, Math.sin(angle) * r * 0.4, r * 0.06, r * 0.03, angle, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      const grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+      grad.addColorStop(0, t.highlight);
+      grad.addColorStop(0.6, t.color);
+      grad.addColorStop(1, t.darkColor);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (t.name === 'apple' || t.name === 'peach' || t.name === 'strawberry') {
+        ctx.fillStyle = '#27ae60';
+        ctx.beginPath();
+        ctx.ellipse(r * 0.3, -r * 0.85, r * 0.25, r * 0.12, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#8b4513';
+        ctx.fillRect(-r * 0.05, -r * 1.05, r * 0.1, r * 0.25);
+      } else if (t.name === 'orange' || t.name === 'lemon') {
+        ctx.fillStyle = t.darkColor;
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6, r * 0.08, r * 0.05, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (t.name === 'lemon') {
+          ctx.fillStyle = t.color;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r * 1.05, r * 0.95, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t.name === 'grape') {
+        ctx.strokeStyle = '#5a2d6e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.quadraticCurveTo(r * 0.5, -r * 1.3, r * 0.3, -r * 1.5);
+        ctx.stroke();
+      } else if (t.name === 'kiwi') {
+        ctx.fillStyle = '#8b4513';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#26de81';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.75, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5, r * 0.06, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (t.name === 'pineapple') {
+        ctx.fillStyle = '#27ae60';
+        for (let i = 0; i < 5; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.3 + i * r * 0.15, -r * 0.9);
+          ctx.lineTo(-r * 0.4 + i * r * 0.15, -r * 1.4);
+          ctx.lineTo(-r * 0.15 + i * r * 0.15, -r * 0.85);
+          ctx.fill();
+        }
+        ctx.strokeStyle = '#b7950b';
+        ctx.lineWidth = 1;
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-r, i * r * 0.2);
+          ctx.lineTo(r, i * r * 0.2);
+          ctx.stroke();
+        }
+      } else if (t.name === 'pear') {
+        ctx.fillStyle = '#27ae60';
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.7, r * 0.15, r * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.beginPath();
+      ctx.arc(-r * 0.35, -r * 0.35, r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (f.sliced) {
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(-r, -r * 0.3);
+      ctx.lineTo(r, r * 0.3);
+      ctx.lineTo(r, r * 0.5);
+      ctx.lineTo(-r, r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
+
+function createParticles(x, y, color, count, isJuice = true) {
+  for (let i = 0; i < count; i++) {
+    const angle = rand(0, Math.PI * 2);
+    const speed = rand(2, 10);
+    state.particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      radius: rand(3, 8),
+      color: isJuice ? color : '#fff',
+      life: 1,
+      decay: rand(0.015, 0.03),
+      gravity: 0.2,
+      isJuice
+    });
+  }
+}
+
+function createPieceParticles(f) {
+  const t = f.type;
+  const r = f.radius;
+  for (let i = 0; i < 4; i++) {
+    const angle = rand(0, Math.PI * 2);
+    const offset = rand(0, r * 0.5);
+    const px = f.x + Math.cos(angle) * offset;
+    const py = f.y + Math.sin(angle) * offset;
+    const piece = {
+      x: px, y: py,
+      vx: f.vx + Math.cos(angle) * rand(3, 8),
+      vy: f.vy + Math.sin(angle) * rand(3, 8) - 3,
+      radius: rand(r * 0.2, r * 0.4),
+      rotation: f.rotation,
+      rotationSpeed: rand(-0.3, 0.3),
+      color: t.color,
+      darkColor: t.darkColor,
+      life: 1,
+      decay: 0.01,
+      isPiece: true
+    };
+    state.particles.push(piece);
+  }
+  createParticles(f.x, f.y, t.juice, 25);
+}
+
+function createBombExplosion(f) {
+  for (let i = 0; i < 30; i++) {
+    const angle = rand(0, Math.PI * 2);
+    const speed = rand(5, 15);
+    state.particles.push({
+      x: f.x, y: f.y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: rand(4, 10),
+      color: Math.random() < 0.5 ? '#ff4757' : '#ffa502',
+      life: 1,
+      decay: 0.02,
+      gravity: 0.1,
+      isJuice: false
+    });
+  }
+  for (let i = 0; i < 15; i++) {
+    const angle = rand(0, Math.PI * 2);
+    state.particles.push({
+      x: f.x, y: f.y,
+      vx: Math.cos(angle) * rand(2, 4),
+      vy: Math.sin(angle) * rand(2, 4) - 3,
+      radius: rand(8, 15),
+      color: 'rgba(255,200,100,0.3)',
+      life: 1,
+      decay: 0.015,
+      gravity: -0.05,
+      isJuice: false,
+      isSmoke: true
+    });
+  }
+}
+
+function updateFruits(dt) {
+  const now = Date.now();
+  for (let i = state.fruits.length - 1; i >= 0; i--) {
+    const f = state.fruits[i];
+    f.vy += GRAVITY;
+    f.x += f.vx;
+    f.y += f.vy;
+    f.rotation += f.rotationSpeed;
+
+    if (f.squish < 1) f.squish = Math.min(1, f.squish + 0.05);
+
+    if (f.sliced) {
+      if (!f.slicedTime) f.slicedTime = now;
+      if (now - f.slicedTime > 100) {
+        state.fruits.splice(i, 1);
+        continue;
+      }
+    } else if (f.y > H + 100 || f.x < -100 || f.x > W + 100) {
+      if (!f.sliced && !f.isBomb) {
+        state.combo = 0;
+        updateComboUI();
+      }
+      state.fruits.splice(i, 1);
+    }
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = state.particles.length - 1; i >= 0; i--) {
+    const p = state.particles[i];
+    p.vy += p.gravity;
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.isPiece) p.rotation += p.rotationSpeed;
+    p.life -= p.decay;
+    if (p.life <= 0 || p.y > H + 50) {
+      state.particles.splice(i, 1);
+    }
+  }
+}
+
+function drawParticles() {
+  for (const p of state.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    if (p.isPiece) {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rotation);
+      const grad = ctx.createRadialGradient(-p.radius * 0.3, -p.radius * 0.3, 0, 0, 0, p.radius);
+      grad.addColorStop(0, p.color);
+      grad.addColorStop(1, p.darkColor);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.isSmoke) {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * (2 - p.life), 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius * p.life, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function drawTrail() {
+  if (state.trail.length < 2) return;
+
+  const trail = state.trail;
+
+  for (let i = 1; i < trail.length; i++) {
+    const p0 = trail[i - 1];
+    const p1 = trail[i];
+    const alpha = (i / trail.length) * 0.8;
+    const width = (i / trail.length) * 12 + 2;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#fff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = width;
+    ctx.shadowColor = '#4dabf7';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let i = 1; i < trail.length; i++) {
+    const p0 = trail[i - 1];
+    const p1 = trail[i];
+    const alpha = (i / trail.length) * 0.4;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = '#74c0fc';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = (i / trail.length) * 6 + 1;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function addTrailPoint(x, y) {
+  state.trail.push({ x, y, time: Date.now() });
+  if (state.trail.length > 20) state.trail.shift();
+}
+
+function updateTrail() {
+  const now = Date.now();
+  for (let i = state.trail.length - 1; i >= 0; i--) {
+    if (now - state.trail[i].time > 150) {
+      state.trail.splice(i, 1);
+    }
+  }
+}
+
+function checkSlices() {
+  if (state.trail.length < 2) return;
+
+  const p0 = state.trail[state.trail.length - 2];
+  const p1 = state.trail[state.trail.length - 1];
+
+  for (const f of state.fruits) {
+    if (f.sliced) continue;
+    const dist = distToSegment(f.x, f.y, p0.x, p0.y, p1.x, p1.y);
+    if (dist < f.radius) {
+      if (f.isBomb) {
+        f.sliced = true;
+        state.bombsHit++;
+        createBombExplosion(f);
+        state.score = Math.max(0, state.score - 20);
+        state.combo = 0;
+        updateScoreUI();
+        updateComboUI();
+        showFloatingText(f.x, f.y, '-20 💥', '#ff4757');
+        shakeScreen(15);
+      } else {
+        f.sliced = true;
+        state.combo++;
+        state.fruitsSliced++;
+        const now = Date.now();
+        if (now - state.lastSliceTime < 500) {
+          // combo
+        } else {
+          state.combo = 1;
+        }
+        state.lastSliceTime = now;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+        const baseScore = 10;
+        const comboBonus = Math.floor(state.combo / 3) * 5;
+        const gained = baseScore + comboBonus;
+        state.score += gained;
+
+        createPieceParticles(f);
+        updateScoreUI();
+        updateComboUI();
+        showFloatingText(f.x, f.y - f.radius, '+' + gained, '#ffd700');
+
+        if (state.combo > 0 && state.combo % 3 === 0) {
+          showFloatingText(f.x, f.y - f.radius - 30, state.combo + ' 连击!', '#f472b6');
+        }
+      }
+
+      if (f.squish !== undefined) {
+        f.squish = 0.6;
+      }
+    }
+  }
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  let t = 0;
+  if (len2 > 0) {
+    t = ((px - x1) * dx + (py - y1) * dy) / len2;
+    t = Math.max(0, Math.min(1, t));
+  }
+  const cx = x1 + t * dx, cy = y1 + t * dy;
+  return Math.sqrt((px - cx) ** 2 + (py - cy) ** 2);
+}
+
+function showFloatingText(x, y, text, color) {
+  state.floatingTexts.push({ x, y, text, color, life: 1, vy: -2 });
+}
+
+function updateFloatingTexts() {
+  for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+    const t = state.floatingTexts[i];
+    t.y += t.vy;
+    t.vy *= 0.95;
+    t.life -= 0.02;
+    if (t.life <= 0) state.floatingTexts.splice(i, 1);
+  }
+}
+
+function drawFloatingTexts() {
+  for (const t of state.floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, t.life);
+    ctx.fillStyle = t.color;
+    ctx.font = 'bold 28px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(t.text, t.x, t.y);
+    ctx.restore();
+  }
+}
+
+let shakeIntensity = 0;
+function shakeScreen(intensity) {
+  shakeIntensity = intensity;
+}
+
+function drawBackground() {
+  ctx.fillStyle = 'rgba(10, 10, 26, 0.25)';
+  ctx.fillRect(0, 0, W, H);
+
+  // draw subtle stars
+  if (!drawBackground.stars) {
+    drawBackground.stars = [];
+    for (let i = 0; i < 60; i++) {
+      drawBackground.stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.5 + 0.3,
+        a: Math.random() * 0.5 + 0.2,
+        t: Math.random() * Math.PI * 2
+      });
+    }
+  }
+  for (const s of drawBackground.stars) {
+    s.t += 0.02;
+    ctx.fillStyle = `rgba(255,255,255,${s.a * (0.5 + 0.5 * Math.sin(s.t))})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+let spawnCooldown = 0;
+function updateGame(dt) {
+  if (!state.running) return;
+
+  if (state.cameraMode && !state.timerStarted) {
+    updateTimerUI();
+    return;
+  }
+
+  state.timer -= dt;
+  if (state.timer <= 0) {
+    state.timer = 0;
+    endGame();
+    return;
+  }
+  updateTimerUI();
+
+  // Difficulty scaling
+  state.difficultyTimer += dt;
+  if (state.difficultyTimer > 10 && state.spawnInterval > 400) {
+    state.spawnInterval -= 50;
+    state.difficultyTimer = 0;
+  }
+
+  // Spawning
+  state.spawnTimer += dt * 1000;
+  if (state.spawnTimer >= state.spawnInterval) {
+    spawnFruit();
+    state.spawnTimer = 0;
+    // Sometimes spawn multiple
+    if (state.timer < 45 && Math.random() < 0.3) {
+      setTimeout(() => { if (state.running) spawnFruit(); }, 200);
+    }
+  }
+
+  updateFruits(dt);
+  updateParticles(dt);
+  updateTrail();
+  checkSlices();
+  updateFloatingTexts();
+}
+
+function render() {
+  ctx.save();
+
+  if (shakeIntensity > 0) {
+    ctx.translate(rand(-shakeIntensity, shakeIntensity), rand(-shakeIntensity, shakeIntensity));
+    shakeIntensity *= 0.9;
+    if (shakeIntensity < 0.5) shakeIntensity = 0;
+  }
+
+  drawBackground();
+
+  for (const f of state.fruits) {
+    drawFruit(f);
+  }
+
+  drawParticles();
+  drawTrail();
+  drawFloatingTexts();
+  drawHandCursor();
+
+  if (state.cameraMode && !state.timerStarted) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = '#000';
+    ctx.shadowBlur = 10;
+    ctx.fillText('👋 挥动手掌开始游戏', W / 2, H / 2);
+    ctx.font = '18px sans-serif';
+    ctx.fillStyle = '#aaa';
+    ctx.fillText('检测到动作后开始计时', W / 2, H / 2 + 40);
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawHandCursor() {
+  if (!handPosition) return;
+  const age = Date.now() - handPosition.time;
+  if (age > 200) return;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, 1 - age / 200);
+
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#4ade80';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.arc(handPosition.x, handPosition.y, 12, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(74, 222, 128, 0.3)';
+  ctx.beginPath();
+  ctx.arc(handPosition.x, handPosition.y, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#4ade80';
+  ctx.beginPath();
+  ctx.arc(handPosition.x, handPosition.y, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function gameLoop(time) {
+  const dt = Math.min((time - lastTime) / 1000, 0.05);
+  lastTime = time;
+
+  updateGame(dt);
+  render();
+
+  if (state.running) {
+    animId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function updateScoreUI() {
+  document.getElementById('scoreValue').textContent = state.score;
+}
+function updateComboUI() {
+  const el = document.getElementById('comboValue');
+  el.textContent = state.combo;
+  el.style.color = state.combo >= 3 ? '#ff6b6b' : '#f472b6';
+}
+function updateTimerUI() {
+  const el = document.getElementById('timerValue');
+  el.textContent = Math.ceil(state.timer);
+  if (state.timer <= 10) el.classList.add('warning');
+  else el.classList.remove('warning');
+}
+
+const MAX_PLAYS = 5;
+const PLAYS_KEY = 'fruitNinja_playCount';
+
+function getPlayCount() {
+  return parseInt(localStorage.getItem(PLAYS_KEY) || '0', 10);
+}
+function incrementPlayCount() {
+  localStorage.setItem(PLAYS_KEY, String(getPlayCount() + 1));
+}
+function updatePlaysDisplay() {
+  const el = document.getElementById('playsInfo');
+  if (!el) return;
+  const used = getPlayCount();
+  const remaining = MAX_PLAYS - used;
+  if (remaining <= 0) {
+    el.textContent = '⚠️ 今日游玩次数已用完（' + MAX_PLAYS + '/' + MAX_PLAYS + '）';
+    el.style.color = '#f87171';
+  } else {
+    el.textContent = '剩余游玩次数：' + remaining + ' / ' + MAX_PLAYS;
+    el.style.color = '#aaa';
+  }
+}
+
+function startGame() {
+  state.running = true;
+  state.score = 0;
+  state.combo = 0;
+  state.maxCombo = 0;
+  state.timer = 60;
+  state.lastSliceTime = 0;
+  state.fruitsSliced = 0;
+  state.totalSpawned = 0;
+  state.bombsHit = 0;
+  state.fruits = [];
+  state.particles = [];
+  state.trail = [];
+  state.floatingTexts = [];
+  state.spawnTimer = 0;
+  state.spawnInterval = 800;
+  state.difficultyTimer = 0;
+  state.cameraMode = true;
+  state.timerStarted = false;
+  handPosition = null;
+
+  document.getElementById('menu').classList.add('hide');
+  document.getElementById('gameOver').classList.add('hide');
+  document.getElementById('ui').classList.remove('hide');
+
+  updateScoreUI();
+  updateComboUI();
+  updateTimerUI();
+
+  initCamera();
+
+  lastTime = performance.now();
+  if (animId) cancelAnimationFrame(animId);
+  gameLoop(lastTime);
+}
+
+function endGame() {
+  state.running = false;
+  if (animId) {
+    cancelAnimationFrame(animId);
+    animId = null;
+  }
+  document.getElementById('ui').classList.add('hide');
+  document.getElementById('finalScore').textContent = state.score;
+  document.getElementById('maxCombo').textContent = state.maxCombo;
+  document.getElementById('fruitsSliced').textContent = state.fruitsSliced;
+  const fruitCount = Math.max(1, state.totalSpawned - state.bombsHit);
+  const accuracy = Math.round((state.fruitsSliced / fruitCount) * 100);
+  document.getElementById('accuracy').textContent = accuracy + '%';
+  document.getElementById('gameOver').classList.remove('hide');
+  stopCamera();
+}
+
+document.getElementById('cameraBtn').addEventListener('click', () => startGame());
+document.getElementById('restartBtn').addEventListener('click', () => startGame());
+document.getElementById('backBtn').addEventListener('click', () => {
+  document.getElementById('gameOver').classList.add('hide');
+  document.getElementById('menu').classList.remove('hide');
+  stopCamera();
+  updatePlaysDisplay();
+});
+
+// Camera motion detection (pure canvas, no external dependencies)
+let cameraStream = null;
+let handPosition = null;
+let cameraLoopStarted = false;
+let menuRenderStarted = false;
+let prevFrame = null;
+let motionCanvas = null;
+let motionCtx = null;
+const MOTION_W = 80;
+const MOTION_H = 60;
+const MOTION_THRESHOLD = 35;
+const MIN_MOTION_PIXELS = 30;
+
+function updateDebugStatus(msg, color = '#4ade80') {
+  const el = document.getElementById('debugStatus');
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.color = color;
+  el.textContent = msg;
+}
+function hideDebugStatus() {
+  const el = document.getElementById('debugStatus');
+  if (el) el.style.display = 'none';
+}
+
+async function initCamera() {
+  const video = document.getElementById('cameraVideo');
+  video.style.display = 'block';
+
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: 640, height: 480, facingMode: 'user' }
+    });
+    video.srcObject = cameraStream;
+    await new Promise(resolve => { video.onloadedmetadata = resolve; });
+    video.play();
+
+    motionCanvas = document.createElement('canvas');
+    motionCanvas.width = MOTION_W;
+    motionCanvas.height = MOTION_H;
+    motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+
+    prevFrame = null;
+
+    updateDebugStatus('✓ 摄像头就绪，挥动手掌', '#4ade80');
+
+    if (!cameraLoopStarted) {
+      cameraLoopStarted = true;
+      requestAnimationFrame(processCamera);
+    }
+    if (!menuRenderStarted) {
+      menuRenderStarted = true;
+      requestAnimationFrame(menuRenderLoop);
+    }
+  } catch (err) {
+    console.error('摄像头初始化失败:', err);
+    alert('无法访问摄像头: ' + err.message + '\n请确保允许浏览器访问摄像头权限。');
+    stopCamera();
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(t => t.stop());
+    cameraStream = null;
+  }
+  const video = document.getElementById('cameraVideo');
+  video.style.display = 'none';
+  handPosition = null;
+  prevFrame = null;
+  cameraLoopStarted = false;
+  menuRenderStarted = false;
+  hideDebugStatus();
+}
+
+function menuRenderLoop() {
+  if (!menuRenderStarted) return;
+  if (!state.running) {
+    ctx.save();
+    drawBackground();
+    drawHandCursor();
+    ctx.restore();
+  }
+  requestAnimationFrame(menuRenderLoop);
+}
+
+function processCamera() {
+  if (!cameraLoopStarted) return;
+  const video = document.getElementById('cameraVideo');
+  if (video.readyState >= 2 && motionCtx) {
+    motionCtx.drawImage(video, 0, 0, MOTION_W, MOTION_H);
+    const frame = motionCtx.getImageData(0, 0, MOTION_W, MOTION_H);
+    const data = frame.data;
+
+    if (!prevFrame) {
+      prevFrame = new Uint8ClampedArray(data);
+      requestAnimationFrame(processCamera);
+      return;
+    }
+
+    const cellW = 10, cellH = 8;
+    const cols = Math.floor(MOTION_W / cellW);
+    const rows = Math.floor(MOTION_H / cellH);
+    const grid = new Array(cols * rows).fill(0);
+
+    const motionPoints = [];
+    for (let y = 0; y < MOTION_H; y++) {
+      for (let x = 0; x < MOTION_W; x++) {
+        const i = (y * MOTION_W + x) * 4;
+        const gray = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        const prevGray = (prevFrame[i] + prevFrame[i + 1] + prevFrame[i + 2]) / 3;
+        const diff = Math.abs(gray - prevGray);
+        prevFrame[i] = gray;
+        prevFrame[i + 1] = gray;
+        prevFrame[i + 2] = gray;
+        prevFrame[i + 3] = 255;
+        if (diff > MOTION_THRESHOLD) {
+          const gx = Math.floor(x / cellW);
+          const gy = Math.floor(y / cellH);
+          if (gx < cols && gy < rows) grid[gy * cols + gx]++;
+          motionPoints.push({ x, y });
+        }
+      }
+    }
+
+    let bestCell = -1, bestCount = 0;
+    for (let k = 0; k < grid.length; k++) {
+      if (grid[k] > bestCount) { bestCount = grid[k]; bestCell = k; }
+    }
+
+    if (bestCount >= 3) {
+      const bcy = Math.floor(bestCell / cols);
+      const bcx = bestCell % cols;
+      const bestCellX = (bcx + 0.5) * cellW;
+      const bestCellY = (bcy + 0.5) * cellH;
+
+      let motionX = 0, motionY = 0, motionCount = 0;
+      for (const p of motionPoints) {
+        if (Math.abs(p.x - bestCellX) <= cellW * 1.5 &&
+            Math.abs(p.y - bestCellY) <= cellH * 1.5) {
+          motionX += p.x;
+          motionY += p.y;
+          motionCount++;
+        }
+      }
+
+      if (motionCount >= MIN_MOTION_PIXELS) {
+        const cx = motionX / motionCount;
+        const cy = motionY / motionCount;
+        const screenX = (cx / MOTION_W) * W;
+        const screenY = (cy / MOTION_H) * H;
+
+        handPosition = { x: screenX, y: screenY, time: Date.now() };
+
+        if (state.running && state.cameraMode && !state.timerStarted) {
+          state.timerStarted = true;
+        }
+
+        if (state.cameraMode) {
+          if (state.running && !state.timerStarted) {
+            updateDebugStatus('✓ 已检测到动作！游戏开始', '#4ade80');
+          } else {
+            updateDebugStatus('✓ 运动追踪中 (' + Math.round(screenX) + ',' + Math.round(screenY) + ') ' + motionCount + 'px', '#4ade80');
+          }
+        }
+
+        if (state.running && state.cameraMode) {
+          addTrailPoint(screenX, screenY);
+        }
+      } else {
+        if (state.cameraMode) {
+          if (state.running && !state.timerStarted) {
+            updateDebugStatus('挥动手掌开始游戏...', '#fbbf24');
+          } else {
+            updateDebugStatus('检测运动中... 挥动手掌', '#fbbf24');
+          }
+        }
+      }
+    } else {
+      if (state.cameraMode) {
+        if (state.running && !state.timerStarted) {
+          updateDebugStatus('挥动手掌开始游戏...', '#fbbf24');
+        } else {
+          updateDebugStatus('检测运动中... 挥动手掌', '#fbbf24');
+        }
+      }
+    }
+  }
+  requestAnimationFrame(processCamera);
+}
+
+function showLoader(text) {
+  let loader = document.getElementById('loader');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'loader';
+    document.getElementById('gameContainer').appendChild(loader);
+  }
+  loader.textContent = text;
+  loader.style.display = 'block';
+}
+function hideLoader() {
+  const loader = document.getElementById('loader');
+  if (loader) loader.style.display = 'none';
+}
+
+// Initial render
+drawBackground();
+updatePlaysDisplay();
+</script>
+</body>
+</html>
